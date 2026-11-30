@@ -2,15 +2,20 @@
 #include <array>
 #include <utility>
 #include <print>
+#include <cstdio>
 
-#include "include/bus.hpp"
-#include "include/r3000.hpp"
+#include "bus.hpp"
+#include "r3000.hpp"
 
 R3000::R3000(Bus& bus) :
     m_cop {&m_control_cop, nullptr, nullptr, nullptr},
     m_bus {bus}
 {
+    reset();
+}
 
+void R3000::reset() {
+    m_registers.pc = m_reset_vector;
 }
 
 uint32_t R3000::get_memory_alignment(MemoryWidth width) {
@@ -43,7 +48,7 @@ bool R3000::invalid_address(uint32_t address, MemoryWidth width, bool read) {
     bool user_mode = (m_control_cop.get_reg(SystemControl::Register::SR) >> 1) & 0x1; 
     uint32_t alignment_mask = get_memory_alignment(width);
     
-    bool error = (address & alignment_mask) /*|| (address > 0x7FFFFFFF && user_mode)*/;
+    bool error = (address & alignment_mask) || (address > 0x7FFFFFFF && user_mode);
 
     if (error) {
         Exception exception = read ? Exception::ADEL : Exception::ADES;
@@ -124,7 +129,8 @@ uint32_t R3000::read(uint32_t address, MemoryWidth width) {
         return 0;
     }
 
-    return m_bus.read(address, width, false) & get_data_mask(width);
+    uint32_t p_addr = get_physical_address(address);
+    return m_bus.read(p_addr, width) & get_data_mask(width);
 }
 
 void R3000::write(uint32_t address, uint32_t data, MemoryWidth width) {
@@ -134,12 +140,19 @@ void R3000::write(uint32_t address, uint32_t data, MemoryWidth width) {
         return;
     }
 
-    m_bus.write(address, data, width, false);
+    bool isolate_cache = (m_control_cop.get_reg(SystemControl::Register::SR) >> 16) & 0x1;
+
+    if (isolate_cache) {
+        return;
+    }
+
+    uint32_t p_addr = get_physical_address(address);
+    m_bus.write(p_addr, data, width);
 }
 
 uint32_t R3000::fetch() {
     m_next_pc = m_registers.pc + 4;
-    return m_bus.read(m_registers.pc, MemoryWidth::Word, true);
+    return read(m_registers.pc, MemoryWidth::Word);
 }
 
 void R3000::enter_exception(Exception exception) {
@@ -215,11 +228,11 @@ void R3000::print_state() {
 }
 
 uint32_t R3000::SystemControl::read_reg(uint8_t reg) {
-    return m_reg[reg & 0xF];
+    return m_reg[reg & 0xF]; //fix
 }
 
 void R3000::SystemControl::write_reg(uint8_t reg, uint32_t data) {
-    m_reg[reg & 0xF] = data;
+    m_reg[reg & 0xF] = data; //fix
 }
 
 uint32_t& R3000::SystemControl::get_reg(SystemControl::Register reg) {
@@ -293,6 +306,16 @@ void R3000::run_instr_regimm() {
     run_bgez ? bgez() : bltz();
 }
 
+void R3000::run_instr_cop() {
+    uint8_t op = (m_opcode >> 21) & 0x1F;
+
+    switch (op) {
+        case 0x0: mfc0(); break;
+        case 0x4: mtc0(); break;
+        case 0x10: rfe(); break;
+    }
+}
+
 void R3000::run_instruction() {
     m_opcode = fetch();
 
@@ -302,12 +325,16 @@ void R3000::run_instruction() {
 
     uint8_t op = m_opcode >> 26;
 
-    if (op == 0) {
+    if (op == 0x0) {
         run_instr_reg();
     }
 
-    else if (op == 1) {
+    else if (op == 0x1) {
         run_instr_regimm();
+    }
+
+    else if (op == 0x10) {
+        run_instr_cop();
     }
 
     else {
@@ -334,6 +361,10 @@ void R3000::run_instruction() {
             case 0x28: sb(); break;
             case 0x29: sh(); break;
             case 0x2B: sw(); break;
+            case 0x22: lwl(); break;
+            case 0x26: lwr(); break;
+            case 0x2E: swr(); break;
+            case 0x2A: swl(); break;
         }
     }
 

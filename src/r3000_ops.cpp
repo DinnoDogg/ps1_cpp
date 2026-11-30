@@ -3,8 +3,8 @@
 #include <utility>
 #include <print>
 
-#include "include/bus.hpp"
-#include "include/r3000.hpp"
+#include "bus.hpp"
+#include "r3000.hpp"
 
 void R3000::addiu() {
     ImmediateArgs args(m_opcode);
@@ -380,4 +380,95 @@ void R3000::bgezal() {
 void R3000::bltzal() {
     bltz();
     link_next_instruction(0x1F);
+}
+
+void R3000::mtc0() {
+    RegisterArgs args(m_opcode);
+    m_control_cop.write_reg(args.m_rd & 0xF, m_registers.reg[args.m_rt]);
+}
+
+void R3000::mfc0() {
+    RegisterArgs args(m_opcode);
+    m_registers.reg[args.m_rt] = m_control_cop.read_reg(args.m_rd & 0xF);
+}
+
+void R3000::rfe() {
+    uint32_t& reg_sr = m_control_cop.get_reg(SystemControl::Register::SR);
+    uint8_t mode = (reg_sr >> 2) & 0xF;
+    
+    reg_sr &= ~0xF;
+    reg_sr |= mode;
+}
+
+void R3000::lwl() {
+    ImmediateArgs args(m_opcode);
+
+    uint32_t addr = m_registers.reg[args.m_rs] + args.m_imm_signed, aligned = addr & ~0x3;
+    uint32_t reg = m_load_delay.target == args.m_rt ? m_load_delay.value : m_registers.reg[args.m_rt];
+
+    uint32_t data = read(aligned, MemoryWidth::Word);
+
+    switch (addr & 0x3) {
+        case 0: reg = (reg & 0x00FFFFFF) | (data << 24); break;
+        case 1: reg = (reg & 0x0000FFFF) | (data << 16); break;
+        case 2: reg = (reg & 0x000000FF) | (data << 8); break;
+        case 3: reg = data; break;
+    }
+
+    start_load(args.m_rt, reg);
+}
+
+void R3000::lwr() {
+    ImmediateArgs args(m_opcode);
+
+    uint32_t addr = m_registers.reg[args.m_rs] + args.m_imm_signed, aligned = addr & ~0x3;
+    uint32_t reg = m_load_delay.target == args.m_rt ? m_load_delay.value : m_registers.reg[args.m_rt];
+
+    uint32_t data = read(aligned, MemoryWidth::Word);
+
+    switch (addr & 0x3) {
+        case 3: reg = (reg & 0xFFFFFF00) | (data >> 24); break;
+        case 2: reg = (reg & 0xFFFF0000) | (data >> 16); break;
+        case 1: reg = (reg & 0xFF000000) | (data >> 8); break;
+        case 0: reg = data; break;
+    }
+
+    start_load(args.m_rt, reg);
+}
+
+
+void R3000::swl() {
+    ImmediateArgs args(m_opcode);
+
+    uint32_t addr = m_registers.reg[args.m_rs] + args.m_imm_signed, aligned = addr & ~0x3;
+    uint32_t reg = m_registers.reg[args.m_rt];
+
+    uint32_t data = read(aligned, MemoryWidth::Word);
+
+    switch (addr & 0x3) {
+        case 0: data = (data & 0xFFFFFF00) | (reg >> 24); break;
+        case 1: data = (data & 0xFFFF0000) | (reg >> 16); break;
+        case 2: data = (data & 0xFF000000) | (reg >> 8); break;
+        case 3: data = reg; break;
+    }
+
+    write(aligned, data, MemoryWidth::Word);
+}
+
+void R3000::swr() {
+    ImmediateArgs args(m_opcode);
+
+    uint32_t addr = m_registers.reg[args.m_rs] + args.m_imm_signed, aligned = addr & ~0x3;
+    uint32_t reg = m_registers.reg[args.m_rt];
+
+    uint32_t data = read(aligned, MemoryWidth::Word);
+
+    switch (addr & 0x3) {
+        case 3: data = (data & 0x00FFFFFF) | (reg << 24); break;
+        case 2: data = (data & 0x0000FFFF) | (reg << 16); break;
+        case 1: data = (data & 0x000000FF) | (reg << 8); break;
+        case 0: data = reg; break;
+    }
+
+    write(aligned, data, MemoryWidth::Word);
 }

@@ -70,6 +70,7 @@ class R3000 {
         };
 
         static constexpr uint32_t m_exception_vector = 0x80000080;
+        static constexpr uint32_t m_reset_vector = 0xBFC00000;
 
         static uint32_t get_memory_alignment(MemoryWidth width);
         static uint32_t get_data_mask(MemoryWidth width);
@@ -110,11 +111,12 @@ class R3000 {
         void run_instr_reg();
         void run_instr_imm();
         void run_instr_regimm();
+        void run_instr_cop();
 
         virtual uint32_t get_physical_address(uint32_t address);
 
-        virtual uint32_t read(uint32_t address, MemoryWidth width);
-        virtual void write(uint32_t address, uint32_t data, MemoryWidth width);
+        uint32_t read(uint32_t address, MemoryWidth width);
+        void write(uint32_t address, uint32_t data, MemoryWidth width);
 
         //immediate instruction
         void addiu();
@@ -139,6 +141,11 @@ class R3000 {
         void sb();
         void sh();
         void sw();
+        void lwl();
+        void lwr();
+        void swl();
+        void swr();
+
 
         //register instructions
         void add();
@@ -176,14 +183,21 @@ class R3000 {
         void bgez();
         void bltz();
 
+        //cop instructions
+        void mtc0();
+        void mfc0();
+        void rfe();
+
     public:
         R3000(Bus& bus);
-        ~R3000() = default;
+        virtual ~R3000() = default;
         
         void print_state();
 
         void run_instruction();
         void set_bus_error();
+
+        void reset();
 
         uint8_t irq;
 };
