@@ -365,9 +365,9 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
                 ImGui::TableSetColumnIndex(2);
                 ImGui::Text("0x%08X", cpu_state.reg[left_i]);
 
-                // if (ImGui::IsItemHovered()) {
-                //     ImGui::SetTooltip("Decimal: %lu", cpu_state.reg[left_i]);
-                // }
+                if (ImGui::IsItemHovered()) {
+                    ImGui::SetTooltip("Decimal: %lu", cpu_state.reg[left_i]);
+                }
 
                 ImGui::TableSetColumnIndex(3);
                 ImGui::Text(right_name.c_str());
@@ -376,9 +376,9 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
                 ImGui::TableSetColumnIndex(5);
                 ImGui::Text("0x%08X", cpu_state.reg[right_i]);
 
-                // if (ImGui::IsItemHovered()) {
-                //     ImGui::SetTooltip("Decimal: %lu", cpu_state.reg[right_i]);
-                // }
+                if (ImGui::IsItemHovered()) {
+                    ImGui::SetTooltip("Decimal: %lu", cpu_state.reg[right_i]);
+                }
             }
 
             ImGui::EndTable();
@@ -421,20 +421,20 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
         ImGui::End();
     }
 
-    // if (state->show_vram) {
-    //     ImGui::Begin("VRAM Viewer", &state->show_vram, ImGuiWindowFlags_AlwaysAutoResize);
+    if (state->show_vram) {
+        ImGui::Begin("VRAM Viewer", &state->show_vram, ImGuiWindowFlags_AlwaysAutoResize);
 
-    //     ImDrawList* draw_list = ImGui::GetWindowDrawList();
-    //     ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
+        ImDrawList* draw_list = ImGui::GetWindowDrawList();
+        ImGuiPlatformIO& platform_io = ImGui::GetPlatformIO();
 
-    //     draw_list->AddCallback(platform_io.DrawCallback_SetSamplerNearest, nullptr);
+        draw_list->AddCallback(platform_io.DrawCallback_SetSamplerNearest, nullptr);
 
-    //     ImGui::Image((ImTextureID)(intptr_t)state->vram_texture, ImVec2(1024, 512));
+        ImGui::Image((ImTextureID)(intptr_t)state->vram_texture, ImVec2(1024, 512));
 
-    //     draw_list->AddCallback(platform_io.DrawCallback_ResetRenderState, nullptr);
+        draw_list->AddCallback(platform_io.DrawCallback_ResetRenderState, nullptr);
 
-    //     ImGui::End();
-    // }
+        ImGui::End();
+    }
 
     ImGui::Render();
 

@@ -47,7 +47,7 @@ uint32_t Cpu::CpuBus::read(uint32_t address, MemoryWidth width) {
         return m_bios.read(address & 0x7FFFF, width);
     }
 
-    std::println("Unimplimented read from {:X}", address);
+    // std::println("Unimplimented read from {:X}", address);
 
     return 0;
 }
